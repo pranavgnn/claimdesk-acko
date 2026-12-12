@@ -45,6 +45,7 @@ import {
   formatDate,
   formatDateTime,
   formatInr,
+  isTerminalStatus,
   relativeDays,
 } from "@/lib/format"
 
@@ -99,6 +100,7 @@ export function ClaimDetailPanel({
   const commercial = declarations.commercial_use === true
   const cause = String(declarations.cause ?? "")
   const excluded = !validLicence || alcohol || commercial || EXCLUDED_CAUSES.has(cause)
+  const readOnly = isTerminalStatus(claim.status)
 
   return (
     <div className="flex flex-col gap-4">
@@ -110,6 +112,7 @@ export function ClaimDetailPanel({
             </h1>
             <StatusBadge status={claim.status} />
             <PriorityBadge priority={claim.priority} />
+            {readOnly ? <Badge variant="outline">Read only</Badge> : null}
           </div>
           <p className="text-sm text-muted-foreground">
             {detail.policy.holder_first_name} · {detail.policy.vehicle.make_model}{" "}
@@ -234,6 +237,7 @@ export function ClaimDetailPanel({
             busy={busy}
             detail={detail}
             onSave={onEstimateSave}
+            readOnly={readOnly}
           />
 
           <Card>
@@ -291,10 +295,11 @@ export function ClaimDetailPanel({
           <ActionsPanel
             busy={busy}
             detail={detail}
-            key={`${claim.claim_id}:${claim.estimated_payable_inr}:${claim.approved_amount_inr ?? "none"}`}
+            key={`${claim.claim_id}:${claim.status}:${claim.estimated_payable_inr}:${claim.approved_amount_inr ?? "none"}`}
             onNote={onNote}
             onPriority={onPriority}
             onStatus={onStatus}
+            readOnly={readOnly}
           />
         </div>
       </div>
@@ -366,10 +371,12 @@ function DocumentsCard({ detail }: { detail: ClaimDetail }) {
 function EstimateCard({
   detail,
   busy,
+  readOnly,
   onSave,
 }: {
   detail: ClaimDetail
   busy: boolean
+  readOnly: boolean
   onSave: (lines: EstimateLine[]) => Promise<void>
 }) {
   const claim = detail.claim
@@ -408,7 +415,11 @@ function EstimateCard({
               The repair-estimate checklist item is tracked separately.
             </CardDescription>
           </div>
-          {editing ? (
+          {readOnly ? (
+            <span className="text-xs text-muted-foreground">
+              Closed · read only
+            </span>
+          ) : editing ? (
             <div className="flex gap-2">
               <Button
                 onClick={() => setEditing(false)}
@@ -465,7 +476,7 @@ function EstimateCard({
                   : "Using customer estimate"}
               </span>
             </div>
-            {editing ? (
+            {!readOnly && editing ? (
               <div className="flex flex-col gap-2">
                 {lines.map((line, index) => (
                   <div className="grid grid-cols-[1fr_92px_84px_auto] gap-1.5" key={index}>

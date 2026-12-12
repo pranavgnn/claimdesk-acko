@@ -49,12 +49,26 @@ export const STATUS_CLASSES: Record<string, string> = {
 
 export const CLAIM_TYPE_LABELS: Record<ClaimType, string> = {
   accident: "Accident",
+  fire: "Fire",
   theft: "Theft",
-  flood: "Flood",
-  glass: "Glass",
+  flood: "Flood / calamity",
+  glass: "Broken glass",
 }
 
-export const CLAIM_TYPES: ClaimType[] = ["accident", "theft", "flood", "glass"]
+export const CLAIM_TYPES: ClaimType[] = [
+  "accident",
+  "fire",
+  "theft",
+  "flood",
+  "glass",
+]
+
+/** Outcomes that end the claim: ops can read it, but not change it. */
+export const TERMINAL_STATUSES = ["SETTLED", "REJECTED", "AUTO_CLOSED", "WITHDRAWN"]
+
+export function isTerminalStatus(status: string): boolean {
+  return TERMINAL_STATUSES.includes(status)
+}
 
 export const FLAG_LABELS: Record<string, string> = {
   POLICY_INACTIVE: "Policy inactive",

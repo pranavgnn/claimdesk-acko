@@ -13,6 +13,8 @@ from .adjudication import (
     adjudicate,
     count_prior_approved,
     has_duplicate,
+    is_terminal_status,
+    normalize_claim_type,
     normalize_documents,
     normalize_part_type,
 )
@@ -81,6 +83,16 @@ def _claim_or_404(conn: Connection, claim_id: str) -> dict[str, Any]:
     if claim is None:
         raise NotFound(f"Claim {claim_id} not found.")
     return claim
+
+
+def _editable(claim: Mapping[str, Any]) -> None:
+    """Reject any change to a closed claim. The audit trail stays readable."""
+
+    if is_terminal_status(str(claim["status"])):
+        state = str(claim["status"]).replace("_", " ").lower()
+        raise Conflict(
+            f"Claim {claim['claim_id']} is {state}; closed claims are read-only."
+        )
 
 
 def _effective_estimate(conn: Connection, claim_id: str) -> list[dict[str, Any]]:
@@ -155,7 +167,10 @@ def create_claim(
     persist: bool = True,
 ) -> dict[str, Any]:
     policy = _policy_or_404(conn, payload.policy_no)
-    claim_type = str(payload.claim_type).lower()
+    try:
+        claim_type = normalize_claim_type(payload.claim_type)
+    except ValueError as exc:
+        raise Invalid(str(exc)) from exc
     garage_id = None if claim_type == "theft" else payload.garage_id
     if garage_id and repo.get_garage(conn, garage_id) is None:
         raise Invalid(f"Garage {garage_id} not found.")
@@ -354,6 +369,7 @@ def update_documents(
     conn: Connection, claim_id: str, documents: Sequence[str]
 ) -> dict[str, Any]:
     claim = _claim_or_404(conn, claim_id)
+    _editable(claim)
     policy = _policy_or_404(conn, claim["policy_no"])
     normalized = normalize_documents(documents)
     if (
@@ -582,6 +598,7 @@ def ops_update_status(
     if status not in OPS_SELECTABLE_STATUSES:
         raise Invalid(f"Unknown status {status}.")
     claim = _claim_or_404(conn, claim_id)
+    _editable(claim)
     policy = _policy_or_404(conn, claim["policy_no"])
     now = now_ist()
     amount: int | None = None
@@ -667,7 +684,8 @@ def ops_add_note(
     note: str,
     customer_visible: bool,
 ) -> dict[str, Any]:
-    _claim_or_404(conn, claim_id)
+    claim = _claim_or_404(conn, claim_id)
+    _editable(claim)
     now = now_ist()
     with conn.transaction():
         repo.insert_event(
@@ -698,6 +716,7 @@ def ops_update_estimate(
     lines: Sequence[Any],
 ) -> dict[str, Any]:
     claim = _claim_or_404(conn, claim_id)
+    _editable(claim)
     policy = _policy_or_404(conn, claim["policy_no"])
     normalized = [
         {
@@ -748,6 +767,7 @@ def ops_set_priority(
     reason: str | None,
 ) -> dict[str, Any]:
     claim = _claim_or_404(conn, claim_id)
+    _editable(claim)
     if priority == "ESCALATED" and not (reason or "").strip():
         raise Invalid("A reason is required to escalate a claim.")
     now = now_ist()

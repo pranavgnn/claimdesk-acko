@@ -7,31 +7,38 @@ export const CLAIM_TYPES: { value: ClaimType; label: string; blurb: string }[] =
     blurb: "Collision, damage to your car or a third party.",
   },
   {
+    value: "fire",
+    label: "Fire",
+    blurb: "Fire, self-ignition or damage while extinguishing a fire.",
+  },
+  {
     value: "theft",
     label: "Theft",
     blurb: "Vehicle stolen or a total loss after theft.",
   },
   {
     value: "flood",
-    label: "Flood",
-    blurb: "Water damage from flooding or heavy rain.",
+    label: "Flood / natural calamity",
+    blurb: "Water damage, cyclone, storm, earthquake or other calamity.",
   },
   {
     value: "glass",
-    label: "Glass",
+    label: "Broken glass",
     blurb: "Windshield or window damage only.",
   },
 ]
 
 export const CLAIM_TYPE_LABEL: Record<ClaimType, string> = {
   accident: "Accident",
+  fire: "Fire",
   theft: "Theft",
-  flood: "Flood",
-  glass: "Glass",
+  flood: "Flood / calamity",
+  glass: "Broken glass",
 }
 
 export const REQUIRED_DOCUMENTS: Record<ClaimType, string[]> = {
   accident: ["RC", "DRIVING_LICENCE", "REPAIR_ESTIMATE", "PHOTOS"],
+  fire: ["RC", "PHOTOS", "REPAIR_ESTIMATE"],
   theft: ["RC", "DRIVING_LICENCE", "FIR", "BOTH_KEYS"],
   flood: ["RC", "PHOTOS", "REPAIR_ESTIMATE"],
   glass: ["RC", "PHOTOS", "REPAIR_ESTIMATE"],
@@ -69,13 +76,22 @@ export const PART_TYPES = [
 export const CAUSES = [
   { value: "collision", label: "Collision with another vehicle" },
   { value: "self_accident", label: "Hit an object or road hazard" },
+  { value: "fire", label: "Fire or self-ignition" },
   { value: "theft", label: "Theft" },
   { value: "flood", label: "Flood or water damage" },
+  { value: "natural_calamity", label: "Cyclone, storm or other calamity" },
   { value: "glass_breakage", label: "Glass breakage" },
   { value: "mechanical_breakdown", label: "Mechanical breakdown" },
   { value: "electrical_breakdown", label: "Electrical breakdown" },
   { value: "wear_and_tear", label: "Wear and tear" },
 ]
+
+/** Outcomes that end the claim: the customer can only view it afterwards. */
+export const TERMINAL_STATUSES = ["SETTLED", "REJECTED", "AUTO_CLOSED", "WITHDRAWN"]
+
+export function isTerminalStatus(status: string): boolean {
+  return TERMINAL_STATUSES.includes(status)
+}
 
 export function formatInr(value: number | null | undefined): string {
   if (value === null || value === undefined) return "₹0"

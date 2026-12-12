@@ -35,6 +35,14 @@ import {
 const TEXTAREA_CLASS =
   "min-h-24 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 
+const DEFAULT_CAUSE: Record<ClaimType, string> = {
+  accident: "collision",
+  fire: "fire",
+  theft: "theft",
+  flood: "flood",
+  glass: "glass_breakage",
+}
+
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10)
 }
@@ -73,6 +81,7 @@ export function ClaimForm({
 
   function selectClaimType(next: ClaimType) {
     setClaimType(next)
+    setCause(DEFAULT_CAUSE[next])
     setDocuments((current) =>
       current.filter((code) => (ALL_DOCUMENTS as readonly string[]).includes(code))
     )

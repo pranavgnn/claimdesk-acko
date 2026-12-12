@@ -52,8 +52,9 @@ Sign in as a customer with a seeded policy — the registration must match:
 | MP-1003 | Imran  | TS-09-EF-2468 | Honda City      |
 | MP-1012 | Divya  | KL-07-YZ-9900 | Honda Amaze     |
 
-1. **File a claim** in the customer app. Pick a type, describe the incident, tick
-   the documents you have, and optionally add repair-estimate lines. Theft claims
+1. **File a claim** in the customer app. Pick a type (accident, fire, theft,
+   flood/natural calamity, or broken glass), describe the incident, tick the
+   documents you have, and optionally add repair-estimate lines. Theft claims
    skip garage selection and settle at IDV minus the ₹1,000 excess.
 2. **Track it** with the returned `CL-####` reference: status timeline, missing
    documents, payout estimate, and the next step. Missing documents can be added
@@ -62,7 +63,8 @@ Sign in as a customer with a seeded policy — the registration must match:
    ordered escalated-first, then oldest-first. Open a claim to see policy,
    vehicle, declarations, documents, customer vs garage estimates, and the audit
    trail. From there you can update status, add private or customer-visible
-   notes, enter the garage estimate, and escalate with a reason.
+   notes, enter the garage estimate, and escalate with a reason. Closed outcomes
+   (settled, rejected, auto-closed, withdrawn) are read-only.
 4. **Reset** the demo with **Reset demo** in the ops header (or
    `POST /api/admin/reset`); it restores the seed exactly.
 
@@ -97,6 +99,16 @@ All money is INR. Timestamps are naive IST, formatted `YYYY-MM-DDTHH:MM:SS`.
 client-derived fields, preserves a supplied `claim_id`, and ignores `garage_id`
 for theft claims. A supplied `Key_Misplacement` declaration satisfies the
 both-keys requirement and adds an internal flag.
+
+Five claim types are supported: **accident**, **fire**, **theft**,
+**flood / natural calamity**, and **broken glass**. Synonyms are normalised
+(`natural calamity`, `cyclone`, `earthquake`, … → flood; `broken glass`,
+`windshield` → glass), and unknown types are rejected with `422`. Fire uses the
+same checklist as flood and glass (`RC`, `PHOTOS`, `REPAIR_ESTIMATE`).
+
+Settled, rejected, auto-closed, and withdrawn claims are **read-only**: any
+status change, note, garage estimate, escalation, or customer document update
+returns `409`. The audit trail and tracking view stay available.
 
 ## How decisions are made
 

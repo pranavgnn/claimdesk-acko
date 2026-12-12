@@ -35,6 +35,7 @@ import {
   formatDate,
   formatDateTime,
   formatInr,
+  isTerminalStatus,
   statusStyle,
 } from "@/lib/claims"
 
@@ -139,6 +140,7 @@ export function TrackingView({
   const amount =
     tracking.approved_amount_inr ?? tracking.estimated_payable_inr
   const timeline = [...tracking.timeline].reverse()
+  const readOnly = isTerminalStatus(tracking.status)
 
   return (
     <div className="flex flex-col gap-5">
@@ -191,7 +193,7 @@ export function TrackingView({
                 </div>
               </div>
             </CardHeader>
-            {tracking.next_step.action === "ADD_DOCUMENTS" ? (
+            {!readOnly && tracking.next_step.action === "ADD_DOCUMENTS" ? (
               <CardContent className="flex flex-wrap items-center gap-2">
                 <Button onClick={() => setEditingDocs(true)}>
                   <FileTextIcon /> Add documents
@@ -201,7 +203,7 @@ export function TrackingView({
                 </span>
               </CardContent>
             ) : null}
-            {tracking.next_step.action === "NCB_DECISION" ? (
+            {!readOnly && tracking.next_step.action === "NCB_DECISION" ? (
               <CardContent className="flex flex-wrap gap-2">
                 <Button
                   disabled={busy}
@@ -226,7 +228,7 @@ export function TrackingView({
             <CardHeader>
               <SectionHeading
                 action={
-                  editingDocs ? (
+                  readOnly ? null : editingDocs ? (
                     <div className="flex gap-2">
                       <Button
                         onClick={() => {
@@ -260,11 +262,13 @@ export function TrackingView({
                   )
                 }
                 description={
-                  tracking.missing_documents.length > 0
-                    ? `Still needed: ${tracking.missing_documents
-                        .map((code) => DOCUMENT_LABELS[code] ?? code)
-                        .join(", ")}`
-                    : "All required documents are with us."
+                  readOnly
+                    ? "This claim is closed, so the checklist is read-only."
+                    : tracking.missing_documents.length > 0
+                      ? `Still needed: ${tracking.missing_documents
+                          .map((code) => DOCUMENT_LABELS[code] ?? code)
+                          .join(", ")}`
+                      : "All required documents are with us."
                 }
                 title="Documents"
               />

@@ -18,13 +18,49 @@ from typing import Any, Iterable, Mapping, Sequence
 APPROVED_STATUSES = frozenset({"FAST_TRACK_APPROVED", "APPROVED", "SETTLED"})
 CLOSED_STATUSES = frozenset({"REJECTED", "AUTO_CLOSED"})
 
-CLAIM_TYPES = ("accident", "theft", "flood", "glass")
+# Outcomes that end the claim. Nothing changes after these, by customer or ops.
+TERMINAL_STATUSES = frozenset({"SETTLED", "REJECTED", "AUTO_CLOSED", "WITHDRAWN"})
+
+CLAIM_TYPES = ("accident", "fire", "theft", "flood", "glass")
 
 REQUIRED_DOCUMENTS: dict[str, tuple[str, ...]] = {
     "accident": ("RC", "DRIVING_LICENCE", "REPAIR_ESTIMATE", "PHOTOS"),
+    "fire": ("RC", "PHOTOS", "REPAIR_ESTIMATE"),
     "theft": ("RC", "DRIVING_LICENCE", "FIR", "BOTH_KEYS"),
     "flood": ("RC", "PHOTOS", "REPAIR_ESTIMATE"),
     "glass": ("RC", "PHOTOS", "REPAIR_ESTIMATE"),
+}
+
+# "Flood" is the canonical bucket for water damage and other natural
+# calamities, so both share one checklist and one set of payout rules.
+CLAIM_TYPE_ALIASES: dict[str, str] = {
+    "ACCIDENT": "accident",
+    "COLLISION": "accident",
+    "FIRE": "fire",
+    "FIRE_DAMAGE": "fire",
+    "SELF_IGNITION": "fire",
+    "THEFT": "theft",
+    "STOLEN": "theft",
+    "VEHICLE_THEFT": "theft",
+    "FLOOD": "flood",
+    "FLOODING": "flood",
+    "WATER_DAMAGE": "flood",
+    "INUNDATION": "flood",
+    "NATURAL_CALAMITY": "flood",
+    "NATURAL_CALAMITIES": "flood",
+    "OTHER_NATURAL_CALAMITY": "flood",
+    "OTHER_NATURAL_CALAMITIES": "flood",
+    "CALAMITY": "flood",
+    "CYCLONE": "flood",
+    "STORM": "flood",
+    "EARTHQUAKE": "flood",
+    "LANDSLIDE": "flood",
+    "HAIL": "flood",
+    "GLASS": "glass",
+    "BROKEN_GLASS": "glass",
+    "GLASS_BREAKAGE": "glass",
+    "WINDSHIELD": "glass",
+    "WINDSCREEN": "glass",
 }
 
 ALLOWED_DOCUMENTS = frozenset(
@@ -62,6 +98,26 @@ def normalize_code(value: str) -> str:
 
 def normalize_part_type(value: str) -> str:
     return normalize_code(value).lower()
+
+
+def normalize_claim_type(value: str) -> str:
+    """Map a filed claim type (or a synonym) to its canonical value.
+
+    Raises:
+        ValueError: when the type is not one of :data:`CLAIM_TYPES` or a
+            recognised synonym such as ``natural calamity`` or ``broken glass``.
+    """
+
+    canonical = CLAIM_TYPE_ALIASES.get(normalize_code(value))
+    if canonical is None:
+        raise ValueError(f"Unknown claim type {value!r}.")
+    return canonical
+
+
+def is_terminal_status(status: str) -> bool:
+    """A terminal claim is read-only: settled, rejected, closed, or withdrawn."""
+
+    return status in TERMINAL_STATUSES
 
 
 def normalize_documents(values: Iterable[str]) -> list[str]:

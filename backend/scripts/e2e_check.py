@@ -285,7 +285,113 @@ def run() -> None:
             "private note lost on restart",
         )
 
-        print("12. reset and verify the seed is restored")
+        print("12. closed claims are read-only")
+        status, detail = _patch(
+            "/api/ops/claims/CL-E2E-1/status",
+            {"status": "SETTLED", "approved_amount_inr": 6800},
+        )
+        expect(
+            status == 200 and detail["claim"]["status"] == "SETTLED",
+            "settling the claim failed",
+        )
+        status, body = _patch(
+            "/api/ops/claims/CL-E2E-1/status",
+            {"status": "APPROVED", "approved_amount_inr": 6800},
+        )
+        expect(status == 409, f"closed claim accepted a status change: {body}")
+        status, body = _post(
+            "/api/ops/claims/CL-E2E-1/notes",
+            {"note": "Should be rejected.", "customer_visible": False},
+        )
+        expect(status == 409, f"closed claim accepted a note: {body}")
+        status, body = _put(
+            "/api/ops/claims/CL-E2E-1/estimate",
+            {"lines": [{"item": "Windshield", "part_type": "glass", "amount_inr": 1}]},
+        )
+        expect(status == 409, f"closed claim accepted an estimate: {body}")
+        status, body = _post(
+            "/api/ops/claims/CL-E2E-1/priority",
+            {"priority": "NORMAL"},
+        )
+        expect(status == 409, f"closed claim accepted an escalation change: {body}")
+        status, body = _patch(
+            "/api/claims/CL-E2E-1/documents",
+            {"documents": ["RC"]},
+        )
+        expect(status == 409, f"closed claim accepted a document update: {body}")
+        _, tracking = _get("/api/claims/CL-E2E-1/tracking")
+        expect(tracking["status"] == "SETTLED", "settled status missing from tracking")
+
+        print("13. fire and natural-calamity claim types")
+        status, created = _post(
+            "/api/claims",
+            {
+                "claim_id": "CL-E2E-FIRE",
+                "policy_no": "MP-1003",
+                "claim_type": "fire",
+                "incident_date": "2026-12-01",
+                "reported_at": "2026-12-01T09:30:00",
+                "garage_id": "G-01",
+                "description": "Engine bay caught fire while parked.",
+                "declarations": {
+                    "driver_had_valid_licence": True,
+                    "alcohol_involved": False,
+                    "commercial_use": False,
+                    "cause": "fire",
+                },
+                "documents_submitted": ["RC"],
+                "estimate": [
+                    {"item": "Wiring loom", "part_type": "metal", "amount_inr": 9000}
+                ],
+            },
+        )
+        expect(status == 200, f"fire claim failed: {created}")
+        expect(created["status"] == "DOCS_PENDING", "fire claim should wait on documents")
+        expect(
+            created["missing_documents"] == ["PHOTOS", "REPAIR_ESTIMATE"],
+            f"fire documents mismatch: {created['missing_documents']}",
+        )
+        status, created = _post(
+            "/api/claims",
+            {
+                "claim_id": "CL-E2E-CALAMITY",
+                "policy_no": "MP-1004",
+                "claim_type": "natural calamity",
+                "incident_date": "2026-12-02",
+                "reported_at": "2026-12-02T08:00:00",
+                "description": "Cyclone debris damaged the roof and doors.",
+                "declarations": {
+                    "driver_had_valid_licence": True,
+                    "alcohol_involved": False,
+                    "commercial_use": False,
+                    "cause": "natural_calamity",
+                },
+                "documents_submitted": ["RC", "PHOTOS", "REPAIR_ESTIMATE"],
+                "estimate": [
+                    {"item": "Roof panel", "part_type": "metal", "amount_inr": 20000}
+                ],
+            },
+        )
+        expect(status == 200, f"natural-calamity claim failed: {created}")
+        expect(created["missing_documents"] == [], "calamity documents mismatch")
+        _, detail = _get("/api/ops/claims/CL-E2E-CALAMITY")
+        expect(
+            detail["claim"]["claim_type"] == "flood",
+            "natural calamity should map to the flood type",
+        )
+        status, rejected = _post(
+            "/api/claims",
+            {
+                "policy_no": "MP-1005",
+                "claim_type": "meteor strike",
+                "incident_date": "2026-12-02",
+                "description": "Not a real claim type.",
+                "documents_submitted": [],
+            },
+        )
+        expect(status == 422, "unknown claim type should be rejected")
+
+        print("14. reset and verify the seed is restored")
         status, body = _post("/api/admin/reset")
         expect(status == 200 and body == {}, "reset failed")
         status, _ = _get("/api/ops/claims/CL-E2E-1")
@@ -306,7 +412,7 @@ def run() -> None:
             f"unexpected SLA actions: {sla['actions']}",
         )
 
-        print("13. run the provided practice checker")
+        print("15. run the provided practice checker")
         checker = REPO_ROOT / "check_practice.py"
         completed = subprocess.run(
             [sys.executable, str(checker), BASE],

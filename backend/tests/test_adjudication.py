@@ -8,14 +8,18 @@ from datetime import date, datetime
 import pytest
 
 from backend.adjudication import (
+    CLAIM_TYPES,
+    REQUIRED_DOCUMENTS,
     adjudicate,
     count_prior_approved,
     depreciation,
     full_months,
     has_duplicate,
+    is_terminal_status,
     metal_depreciation,
     missing_documents_for,
     ncb_stake_inr,
+    normalize_claim_type,
     normalize_documents,
     normalize_part_type,
 )
@@ -414,3 +418,78 @@ def test_notification_order_is_ack_first() -> None:
         ),
     )
     assert result.notifications[0] == "ACK"
+
+
+@pytest.mark.parametrize(
+    ("raw", "canonical"),
+    [
+        ("accident", "accident"),
+        ("Accident", "accident"),
+        ("collision", "accident"),
+        ("fire", "fire"),
+        ("Fire Damage", "fire"),
+        ("theft", "theft"),
+        ("vehicle theft", "theft"),
+        ("flood", "flood"),
+        ("flooding", "flood"),
+        ("natural calamity", "flood"),
+        ("Other Natural Calamities", "flood"),
+        ("cyclone", "flood"),
+        ("earthquake", "flood"),
+        ("glass", "glass"),
+        ("broken glass", "glass"),
+        ("Glass-Breakage", "glass"),
+        ("windscreen", "glass"),
+    ],
+)
+def test_normalize_claim_type_accepts_aliases(raw: str, canonical: str) -> None:
+    assert normalize_claim_type(raw) == canonical
+
+
+@pytest.mark.parametrize("raw", ["", "meteor strike", "engine failure", "own damage"])
+def test_normalize_claim_type_rejects_unknown_types(raw: str) -> None:
+    with pytest.raises(ValueError):
+        normalize_claim_type(raw)
+
+
+@pytest.mark.parametrize("claim_type", CLAIM_TYPES)
+def test_every_claim_type_has_a_document_checklist(claim_type: str) -> None:
+    assert REQUIRED_DOCUMENTS[claim_type]
+
+
+def test_fire_uses_the_calamity_checklist() -> None:
+    assert missing_documents_for("fire", ["RC"]) == ["PHOTOS", "REPAIR_ESTIMATE"]
+    assert (
+        missing_documents_for("fire", ["RC", "PHOTOS", "REPAIR_ESTIMATE"]) == []
+    )
+
+
+def test_fire_pays_like_other_own_damage_claims() -> None:
+    result = _run(
+        claim=_base_claim(
+            claim_type="fire",
+            documents_submitted=["RC", "PHOTOS", "REPAIR_ESTIMATE"],
+        )
+    )
+    # 13 months of metal depreciation (10%) on ₹10,000, minus the ₹1,000 excess.
+    assert result.estimated_payable_inr == 8_000
+    assert "TOTAL_LOSS_CANDIDATE" not in result.flags
+
+
+@pytest.mark.parametrize(
+    ("status", "terminal"),
+    [
+        ("SETTLED", True),
+        ("REJECTED", True),
+        ("AUTO_CLOSED", True),
+        ("WITHDRAWN", True),
+        ("APPROVED", False),
+        ("FAST_TRACK_APPROVED", False),
+        ("DOCS_PENDING", False),
+        ("MANUAL_REVIEW", False),
+        ("SENIOR_REVIEW", False),
+        ("CUSTOMER_CONFIRMATION_PENDING", False),
+    ],
+)
+def test_terminal_statuses_are_read_only(status: str, terminal: bool) -> None:
+    assert is_terminal_status(status) is terminal

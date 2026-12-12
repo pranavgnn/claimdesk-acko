@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { FlagIcon, MessageSquareIcon, StickyNoteIcon } from "lucide-react"
+import { FlagIcon, LockIcon, MessageSquareIcon, StickyNoteIcon } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -34,12 +34,14 @@ const STATUS_ITEMS = STATUS_OPTIONS.map((status) => ({
 export function ActionsPanel({
   detail,
   busy,
+  readOnly,
   onNote,
   onPriority,
   onStatus,
 }: {
   detail: ClaimDetail
   busy: boolean
+  readOnly: boolean
   onNote: (note: string, customerVisible: boolean) => Promise<void>
   onPriority: (priority: "NORMAL" | "ESCALATED", reason: string | null) => Promise<void>
   onStatus: (payload: {
@@ -57,6 +59,23 @@ export function ActionsPanel({
   const [note, setNote] = useState("")
   const [noteVisible, setNoteVisible] = useState(false)
   const [reason, setReason] = useState("")
+
+  if (readOnly) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <LockIcon className="size-4" /> Read only
+          </CardTitle>
+          <CardDescription>
+            This claim is {STATUS_LABELS[claim.status]?.toLowerCase() ?? "closed"}.
+            Closed claims cannot be moved, noted, re-estimated or escalated. The
+            audit trail stays available on the left.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
 
   const showAmount = APPROVAL_STATUSES.has(status)
   const internalOnly = status === "REJECT_RECOMMENDED"

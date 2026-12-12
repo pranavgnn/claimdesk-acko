@@ -53,8 +53,12 @@ Pure, framework-free modules:
   review breach after 48h.
 
 Triage order, flags, and notification codes are documented in the root
-`README.md`. `services.py` orchestrates the rules, `repository.py` holds the SQL,
-and every mutation writes a `claim_events` row plus any `outbox` notifications.
+`README.md`. Claim types are normalised to accident, fire, theft, flood
+(including other natural calamities), and glass before adjudication. Settled,
+rejected, auto-closed, and withdrawn claims are read-only: mutations return
+`409` and the audit trail stays readable. `services.py` orchestrates the rules,
+`repository.py` holds the SQL, and every mutation writes a `claim_events` row
+plus any `outbox` notifications.
 
 ## Tests
 

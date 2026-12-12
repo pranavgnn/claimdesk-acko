@@ -32,7 +32,7 @@ class ClaimCreate(BaseModel):
 
     claim_id: str | None = Field(default=None, min_length=1, max_length=64)
     policy_no: str = Field(min_length=1, max_length=64)
-    claim_type: Literal["accident", "theft", "flood", "glass"]
+    claim_type: str = Field(min_length=1, max_length=40)
     incident_date: date
     reported_at: datetime | None = None
     garage_id: str | None = Field(default=None, max_length=32)
