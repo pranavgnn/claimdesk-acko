@@ -1,0 +1,25 @@
+# Garage single-node configuration for local development.
+# Mounted read-only into the container at /etc/garage.toml (see compose.yaml).
+#
+# NOTE: rpc_secret / admin_token / metrics_token below are DEV-ONLY values.
+# Regenerate them (openssl rand -hex 32) before running Garage anywhere
+# beyond this local compose stack.
+
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "4f674c1a65226ccb99142f3f6c22396c9dc6d4103d07a15f61964886b1f56cb0"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+
+[admin]
+api_bind_addr = "[::]:3903"
+admin_token = "dev-admin-token-regenerate-me-9f2c4e6a8b0d3f51729c4e6a8b0d3f51"
+metrics_token = "dev-metrics-token-regenerate-me-7a9c1e3b5d8f20496c8e0a2b4d6f8135"

@@ -1,0 +1,46 @@
+# ClaimDesk local development stack.
+# Usage:
+#   cp .env.example .env   (fill in real values)
+#   docker compose up -d
+#   docker compose down    (add -v to also wipe postgres/garage data)
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-claimdesk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-claimdesk}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  garage:
+    # S3-compatible object storage (single-node dev cluster).
+    # Image is scratch-based (no shell); CLI: docker compose exec garage /garage status
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    command: /garage server --single-node --default-bucket
+    environment:
+      GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_ACCESS_KEY:?Set GARAGE_ACCESS_KEY in .env (see .env.example)}
+      GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_SECRET_KEY:?Set GARAGE_SECRET_KEY in .env (see .env.example)}
+      GARAGE_DEFAULT_BUCKET: ${GARAGE_BUCKET:-claimdesk}
+    ports:
+      - "3900:3900" # S3 API
+      - "3903:3903" # Admin API (dev only; garage.toml holds dev tokens)
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+
+volumes:
+  postgres_data:
+  garage_meta:
+  garage_data:
